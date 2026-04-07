@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AgentProbe Dashboard</title>
+<style>
+/* ============================================================
+   Design System
+   ============================================================ */
+:root {
+  --bg-primary: #0d1117;
+  --bg-secondary: #161b22;
+  --bg-tertiary: #21262d;
+  --bg-hover: #30363d;
+  --border: #30363d;
+  --border-light: #21262d;
+  --text-primary: #e6edf3;
+  --text-secondary: #8b949e;
+  --text-muted: #6e7681;
+  --accent: #58a6ff;
+  --accent-soft: rgba(88,166,255,0.12);
+  --green: #3fb950;
+  --green-soft: rgba(63,185,80,0.12);
+  --red: #f85149;
+  --red-soft: rgba(248,81,73,0.12);
+  --yellow: #d29922;
+  --yellow-soft: rgba(210,153,34,0.12);
+  --purple: #bc8cff;
+  --purple-soft: rgba(188,140,255,0.12);
+  --cyan: #39d2c0;
+  --cyan-soft: rgba(57,210,192,0.12);
+  --orange: #f0883e;
+  --radius: 12px;
+  --radius-sm: 8px;
+  --shadow: 0 1px 3px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+  --shadow-lg: 0 8px 24px rgba(0,0,0,0.4);
+  --font-mono: 'SF Mono', 'Cascadia Code', 'Fira Code', monospace;
+  --font-sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+  --transition: 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { font-size: 14px; }
+body {
+  font-family: var(--font-sans);
+  background: var(--bg-primary);
+  color: var(--text-primary);
+  min-height: 100vh;
+}
+
+/* ============================================================
+   Layout
+   ============================================================ */
+.app {
+  display: grid;
+  grid-template-columns: 340px 1fr;
+  grid-template-rows: auto 1fr;
+  height: 100vh;
+}
+
+/* Header */
+.header {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 24px;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.logo {
+  width: 32px; height: 32px;
+  background: linear-gradient(135deg, var(--accent), var(--purple));
+  border-radius: 8px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px;
+}
+.header h1 {
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.3px;
+}
+.header h1 span { color: var(--text-muted); font-weight: 400; }
+
+/* Stats bar */
+.stats-bar {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+}
+.stat {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.stat-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+}
+.stat-value { font-weight: 600; color: var(--text-primary); }
+
+/* Sidebar — Trace List */
+.sidebar {
+  background: var(--bg-secondary);
+  border-right: 1px solid var(--border);
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+}
+.sidebar-header {
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sidebar-header h2 {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+}
+.sidebar-count {
+  font-size: 12px;
+  background: var(--bg-tertiary);
+  padding: 2px 8px;
+  border-radius: 10px;
+  color: var(--text-muted);
+}
+.trace-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+}
+.trace-item {
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--transition);
+  margin-bottom: 4px;
+}
+.trace-item:hover { background: var(--bg-tertiary); }
+.trace-item.active { background: var(--accent-soft); border: 1px solid rgba(88,166,255,0.3); }
+.trace-item-name {
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.trace-item-meta {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.trace-item-meta .badge {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 500;
+}
+.badge-completed { background: var(--green-soft); color: var(--green); }
+.badge-failed { background: var(--red-soft); color: var(--red); }
+.badge-running { background: var(--yellow-soft); color: var(--yellow); }
+
+/* Main Panel */
+.main {
+  overflow-y: auto;
+  padding: 24px;
+}
+.main-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+  gap: 12px;
+}
+.main-empty-icon { font-size: 48px; opacity: 0.3; }
+.main-empty-text { font-size: 15px; }
+
+/* Trace Detail */
+.trace-header {
+  margin-bottom: 24px;
+}
+.trace-title {
+  font-size: 22px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  letter-spacing: -0.3px;
+}
+.trace-id {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* Metric Cards */
+.metric-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.metric-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  transition: border-color var(--transition);
+}
+.metric-card:hover { border-color: var(--accent); }
+.metric-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.metric-value {
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+.metric-unit {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--text-secondary);
+  margin-left: 2px;
+}
+
+/* Timeline */
+.timeline-section {
+  margin-top: 24px;
+}
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-secondary);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.section-title::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.timeline {
+  position: relative;
+  padding-left: 24px;
+}
+.timeline::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--border);
+  border-radius: 1px;
+}
+
+.span-item {
+  position: relative;
+  margin-bottom: 8px;
+  padding: 12px 16px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  transition: all var(--transition);
+  cursor: pointer;
+}
+.span-item:hover {
+  background: var(--bg-tertiary);
+  border-color: var(--border-light);
+  transform: translateX(2px);
+}
+.span-item::before {
+  content: '';
+  position: absolute;
+  left: -21px;
+  top: 18px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--bg-primary);
+}
+.span-item[data-kind="llm_call"]::before { background: var(--cyan); }
+.span-item[data-kind="tool_call"]::before { background: var(--yellow); }
+.span-item[data-kind="tool_result"]::before { background: var(--green); }
+.span-item[data-kind="error"]::before { background: var(--red); }
+.span-item[data-kind="user_input"]::before { background: var(--accent); }
+.span-item[data-kind="agent_output"]::before { background: var(--purple); }
+.span-item[data-kind="decision"]::before { background: var(--purple); }
+.span-item[data-kind="sub_agent"]::before { background: var(--orange); }
+
+.span-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+.span-name {
+  font-weight: 600;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.span-kind-tag {
+  font-size: 10px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.kind-llm_call { background: var(--cyan-soft); color: var(--cyan); }
+.kind-tool_call { background: var(--yellow-soft); color: var(--yellow); }
+.kind-tool_result { background: var(--green-soft); color: var(--green); }
+.kind-error { background: var(--red-soft); color: var(--red); }
+.kind-user_input { background: var(--accent-soft); color: var(--accent); }
+.kind-agent_output { background: var(--purple-soft); color: var(--purple); }
+.kind-decision { background: var(--purple-soft); color: var(--purple); }
+.kind-sub_agent { background: rgba(240,136,62,0.12); color: var(--orange); }
+
+.span-duration {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.span-status-ok { color: var(--green); }
+.span-status-error { color: var(--red); }
+
+.span-details {
+  display: none;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.span-item.expanded .span-details { display: block; }
+
+.detail-row {
+  display: flex;
+  margin-bottom: 6px;
+}
+.detail-label {
+  color: var(--text-muted);
+  min-width: 80px;
+  flex-shrink: 0;
+}
+.detail-value {
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  word-break: break-all;
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.detail-value.error-text { color: var(--red); }
+
+/* Token bar */
+.token-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.token-segment {
+  height: 6px;
+  border-radius: 3px;
+  min-width: 4px;
+  transition: width var(--transition);
+}
+.token-input { background: var(--accent); }
+.token-output { background: var(--purple); }
+.token-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+}
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--bg-tertiary); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--bg-hover); }
+
+/* Loading */
+.loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  color: var(--text-muted);
+}
+.spinner {
+  width: 24px; height: 24px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin-right: 12px;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Responsive */
+@media (max-width: 768px) {
+  .app { grid-template-columns: 1fr; }
+  .sidebar { max-height: 40vh; }
+}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- Header -->
+  <header class="header">
+    <div class="header-left">
+      <div class="logo">🔍</div>
+      <h1>AgentProbe <span>Dashboard</span></h1>
+    </div>
+    <div class="stats-bar" id="stats-bar"></div>
+  </header>
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h2>Traces</h2>
+      <span class="sidebar-count" id="trace-count">—</span>
+    </div>
+    <div class="trace-list" id="trace-list">
+      <div class="loading"><div class="spinner"></div> Loading...</div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main class="main" id="main">
+    <div class="main-empty">
+      <div class="main-empty-icon">🔍</div>
+      <div class="main-empty-text">Select a trace to view details</div>
+    </div>
+  </main>
+</div>
+
+<script>
+// ============================================================
+// API
+// ============================================================
+async function fetchJSON(url) {
+  const res = await fetch(url);
+  return res.json();
+}
+
+// ============================================================
+// State
+// ============================================================
+let currentTraceId = null;
+
+// ============================================================
+// Helpers
+// ============================================================
+function fmtDuration(ms) {
+  if (ms == null) return '—';
+  if (ms < 1) return '<1ms';
+  if (ms < 1000) return Math.round(ms) + 'ms';
+  return (ms / 1000).toFixed(1) + 's';
+}
+
+function fmtTime(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+}
+
+function fmtDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' }) + ' ' + fmtTime(iso);
+}
+
+function truncate(s, max = 200) {
+  if (!s) return '';
+  s = typeof s === 'string' ? s : JSON.stringify(s, null, 2);
+  return s.length > max ? s.slice(0, max) + '...' : s;
+}
+
+function statusBadge(status) {
+  const cls = {completed: 'badge-completed', failed: 'badge-failed', running: 'badge-running'}[status] || '';
+  const label = {completed: '完成', failed: '失败', running: '运行中'}[status] || status;
+  return `<span class="badge ${cls}">${label}</span>`;
+}
+
+// ============================================================
+// Render Stats
+// ============================================================
+async function loadStats() {
+  const stats = await fetchJSON('/api/stats');
+  const bar = document.getElementById('stats-bar');
+  bar.innerHTML = `
+    <div class="stat">
+      <div class="stat-dot" style="background:var(--text-secondary)"></div>
+      Total <span class="stat-value">${stats.total}</span>
+    </div>
+    <div class="stat">
+      <div class="stat-dot" style="background:var(--green)"></div>
+      Completed <span class="stat-value">${stats.completed}</span>
+    </div>
+    <div class="stat">
+      <div class="stat-dot" style="background:var(--red)"></div>
+      Failed <span class="stat-value">${stats.failed}</span>
+    </div>
+  `;
+}
+
+// ============================================================
+// Render Trace List
+// ============================================================
+async function loadTraceList() {
+  const traces = await fetchJSON('/api/traces');
+  const list = document.getElementById('trace-list');
+  document.getElementById('trace-count').textContent = traces.length;
+
+  if (traces.length === 0) {
+    list.innerHTML = '<div class="main-empty"><div class="main-empty-text">No traces yet</div></div>';
+    return;
+  }
+
+  list.innerHTML = traces.map(t => `
+    <div class="trace-item ${t.trace_id === currentTraceId ? 'active' : ''}"
+         data-id="${t.trace_id}" onclick="selectTrace('${t.trace_id}')">
+      <div class="trace-item-name">${t.name || t.trace_id}</div>
+      <div class="trace-item-meta">
+        ${statusBadge(t.status)}
+        <span>${fmtDuration(t.duration_ms)}</span>
+        <span>${fmtDate(t.start_time)}</span>
+      </div>
+    </div>
+  `).join('');
+}
+
+// ============================================================
+// Render Trace Detail
+// ============================================================
+async function selectTrace(traceId) {
+  currentTraceId = traceId;
+  const main = document.getElementById('main');
+  main.innerHTML = '<div class="loading"><div class="spinner"></div> Loading trace...</div>';
+
+  // Update active state
+  document.querySelectorAll('.trace-item').forEach(el => {
+    el.classList.toggle('active', el.dataset.id === traceId);
+  });
+
+  const trace = await fetchJSON(`/api/traces/${traceId}`);
+  renderTraceDetail(trace);
+}
+
+function renderTraceDetail(trace) {
+  const main = document.getElementById('main');
+  const tokens = trace.total_tokens || {input: 0, output: 0};
+  const totalTokens = tokens.input + tokens.output;
+  const llmCount = trace.spans.filter(s => s.kind === 'llm_call').length;
+  const toolCount = trace.spans.filter(s => s.kind === 'tool_call').length;
+  const errorCount = trace.spans.filter(s => s.status === 'error').length;
+
+  main.innerHTML = `
+    <div class="trace-header">
+      <div class="trace-title">${trace.name || 'Unnamed Trace'}</div>
+      <div class="trace-id">ID: ${trace.trace_id} &nbsp;|&nbsp; ${fmtDate(trace.start_time)}</div>
+    </div>
+
+    <div class="metric-grid">
+      <div class="metric-card">
+        <div class="metric-label">Status</div>
+        <div class="metric-value">${statusBadge(trace.status)}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Duration</div>
+        <div class="metric-value">${fmtDuration(trace.duration_ms)}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Steps</div>
+        <div class="metric-value">${trace.span_count}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">LLM Calls</div>
+        <div class="metric-value" style="color:var(--cyan)">${llmCount}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Tool Calls</div>
+        <div class="metric-value" style="color:var(--yellow)">${toolCount}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Errors</div>
+        <div class="metric-value" style="color:${errorCount > 0 ? 'var(--red)' : 'var(--green)'}">${errorCount}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Input Tokens</div>
+        <div class="metric-value">${tokens.input.toLocaleString()}</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Output Tokens</div>
+        <div class="metric-value">${tokens.output.toLocaleString()}</div>
+      </div>
+    </div>
+
+    ${totalTokens > 0 ? `
+    <div class="token-bar">
+      <span class="token-label">Token 分布</span>
+      <div class="token-segment token-input" style="width:${Math.max(4, tokens.input / totalTokens * 200)}px"></div>
+      <span class="token-label" style="color:var(--accent)">${tokens.input} in</span>
+      <div class="token-segment token-output" style="width:${Math.max(4, tokens.output / totalTokens * 200)}px"></div>
+      <span class="token-label" style="color:var(--purple)">${tokens.output} out</span>
+    </div>
+    ` : ''}
+
+    <div class="timeline-section">
+      <div class="section-title">Execution Timeline</div>
+      <div class="timeline">
+        ${trace.spans.map(renderSpan).join('')}
+      </div>
+    </div>
+  `;
+}
+
+function renderSpan(span) {
+  const statusIcon = span.status === 'ok' ? '✓' : '✗';
+  const statusClass = span.status === 'ok' ? 'span-status-ok' : 'span-status-error';
+  const kindClass = `kind-${span.kind}`;
+
+  let details = '';
+
+  if (span.model) {
+    details += `<div class="detail-row"><span class="detail-label">Model</span><span class="detail-value">${span.model}</span></div>`;
+  }
+  if (span.token_usage) {
+    details += `<div class="detail-row"><span class="detail-label">Tokens</span><span class="detail-value">${span.token_usage.input} → ${span.token_usage.output}</span></div>`;
+  }
+  if (span.tool_name) {
+    details += `<div class="detail-row"><span class="detail-label">Tool</span><span class="detail-value">${span.tool_name}</span></div>`;
+  }
+  if (span.tool_args) {
+    details += `<div class="detail-row"><span class="detail-label">Args</span><span class="detail-value">${truncate(span.tool_args)}</span></div>`;
+  }
+  if (span.tool_result != null) {
+    details += `<div class="detail-row"><span class="detail-label">Result</span><span class="detail-value">${truncate(span.tool_result)}</span></div>`;
+  }
+  if (span.input_data && Object.keys(span.input_data).length > 0) {
+    details += `<div class="detail-row"><span class="detail-label">Input</span><span class="detail-value">${truncate(span.input_data)}</span></div>`;
+  }
+  if (span.output_data && Object.keys(span.output_data).length > 0) {
+    details += `<div class="detail-row"><span class="detail-label">Output</span><span class="detail-value">${truncate(span.output_data)}</span></div>`;
+  }
+  if (span.error) {
+    details += `<div class="detail-row"><span class="detail-label">Error</span><span class="detail-value error-text">${span.error}</span></div>`;
+  }
+
+  return `
+    <div class="span-item" data-kind="${span.kind}" onclick="this.classList.toggle('expanded')">
+      <div class="span-header">
+        <div class="span-name">
+          <span class="span-kind-tag ${kindClass}">${span.kind}</span>
+          ${span.name}
+          <span class="${statusClass}">${statusIcon}</span>
+        </div>
+        <span class="span-duration">${fmtDuration(span.duration_ms)}</span>
+      </div>
+      ${details ? `<div class="span-details">${details}</div>` : ''}
+    </div>
+  `;
+}
+
+// ============================================================
+// Init
+// ============================================================
+async function init() {
+  await Promise.all([loadStats(), loadTraceList()]);
+  // Auto-select first trace
+  const first = document.querySelector('.trace-item');
+  if (first) first.click();
+}
+
+init();
+// Auto-refresh every 5s
+setInterval(() => { loadStats(); loadTraceList(); }, 5000);
+</script>
+</body>
+</html>
